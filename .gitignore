@@ -1,2 +1,22 @@
-﻿build/
+﻿# Compiled outputs and packaging
+build/
 dist/
+*.class
+*.jar
+*.war
+*.ear
+
+# NetBeans caches, generated files, and private/local overrides
+nbproject/private/
+nbproject/build-impl.xml
+nbproject/genfiles.properties
+nbproject/jfx-impl.xml
+nbproject/jdk.xml
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+*.bak
+*.swp
+*~
