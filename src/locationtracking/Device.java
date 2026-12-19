@@ -1,4 +1,3 @@
-
 package locationtracking;
 
 /** A computer or mobile device with a unique name and address. */

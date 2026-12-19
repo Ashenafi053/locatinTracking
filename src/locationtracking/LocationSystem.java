@@ -8,7 +8,7 @@ import java.util.*;
  * home agent, hierarchical location service, broadcast / multicast.
  * A "contact" below means one network or directory node being asked.
  */
-public class LocationSystem {
+public class LocationSystem implements LocationApi {
 
     private final Zone root = new Zone("World", null);
     private final Map<String, Zone> networks = new LinkedHashMap<>();   // lower-case name -> leaf zone
@@ -26,6 +26,11 @@ public class LocationSystem {
         Device d = devices.get(k);
         return d == null ? k : d.name;
     }
+
+    public void refreshState() { }
+    public LocationApi reset() { return new LocationSystem(); }
+    public String statusText() { return null; }
+    public List<String> groupNames() { return Arrays.asList("Africa", "Europe", "World"); }
 
     public LocationSystem() {
         zones.put("world", root);

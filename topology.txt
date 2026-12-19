@@ -1,0 +1,10 @@
+# type   name         parent   host       port  [multicast group]
+home     HomeAgent    -        localhost  5000
+region   World        -        localhost  5100  230.0.0.3
+region   Africa       World    localhost  5101  230.0.0.1
+region   Europe       World    localhost  5102  230.0.0.2
+node     Ambo-Net     Africa   localhost  5001
+node     Addis-Net    Africa   localhost  5002
+node     Nairobi-Net  Africa   localhost  5003
+node     Berlin-Net   Europe   localhost  5004
+node     London-Net   Europe   localhost  5005

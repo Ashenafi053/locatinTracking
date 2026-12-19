@@ -23,6 +23,8 @@ public class Zone {
     // Home agent data (used when this network is a device's HOME network)
     final Map<String, String> homeRecords = new HashMap<>();    // device -> current network (care-of)
 
+    volatile boolean online = true;                              // false when the process behind it is down
+
     public Zone(String name, Zone parent) {
         this.name = name;
         this.parent = parent;

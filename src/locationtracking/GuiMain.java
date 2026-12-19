@@ -51,7 +51,7 @@ public class GuiMain {
     private static final String MCAST = "Multicast (group)";
 
     // ------------------------------------------------------------------ state
-    private LocationSystem sys = new LocationSystem();
+    private LocationApi sys = new LocationSystem();
     private JFrame frame;
     private JTextPane log;
     private MapPanel map;
@@ -61,14 +61,30 @@ public class GuiMain {
     private JCheckBox shortcutBox;
 
     public static void main(String[] args) {
+        final String mode = args.length > 0 ? args[0] : null;
         SwingUtilities.invokeLater(new Runnable() {
-            public void run() { new GuiMain().show(); }
+            public void run() { new GuiMain().show(mode); }
         });
+    }
+
+    /** Network mode talks to the node processes; local mode is the one-program simulation. */
+    private void chooseMode(String arg) {
+        String m = arg;
+        if (m == null) {
+            Object[] opts = {"Network mode", "Local simulation"};
+            int c = JOptionPane.showOptionDialog(null,
+                    "Network mode talks to the node processes over TCP and UDP.\nStart them first with NodeManager.\n\nLocal simulation runs everything inside this window.",
+                    "Location tracking", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
+            if (c == JOptionPane.CLOSED_OPTION) System.exit(0);
+            m = c == 1 ? "local" : "network";
+        }
+        if ("network".equalsIgnoreCase(m)) sys = new RemoteSystem(Topology.loadOrCreate("topology.txt"));
     }
 
     // ------------------------------------------------------------------ window
 
-    private void show() {
+    private void show(String mode) {
+        chooseMode(mode);
         frame = new JFrame("Distributed Location Tracking System");
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setContentPane(buildRoot());
@@ -423,7 +439,7 @@ public class GuiMain {
     }
 
     private void doReset() {
-        sys = new LocationSystem();
+        sys = sys.reset();
         sys.setShortcut(shortcutBox.isSelected());
         log.setText("");
         map.setHighlight(new ArrayList<String>());
@@ -445,6 +461,7 @@ public class GuiMain {
     }
 
     void refresh() {
+        sys.refreshState();
         List<String> nets = sys.networkNames();
         List<String> devs = new ArrayList<String>();
         for (Device d : sys.allDevices()) devs.add(d.name);
@@ -453,7 +470,9 @@ public class GuiMain {
         fill(devMoveC, devs);
         fill(devFindC, devs);
         updateFrom();
-        statLabel.setText(devs.size() + (devs.size() == 1 ? " device" : " devices") + "  \u00B7  " + nets.size() + " networks");
+        String extra = sys.statusText();
+        statLabel.setText(devs.size() + (devs.size() == 1 ? " device" : " devices") + "  \u00B7  " + nets.size() + " networks"
+                + (extra == null ? "" : "  \u00B7  " + extra));
         map.repaint();
     }
 
@@ -463,7 +482,7 @@ public class GuiMain {
         fromC.removeAllItems();
         if (MCAST.equals(m)) {
             fromLabel.setText("Group");
-            for (String g : new String[]{"Africa", "Europe", "World"}) fromC.addItem(g);
+            for (String g : sys.groupNames()) fromC.addItem(g);
         } else {
             fromLabel.setText("Client network");
             for (String n : sys.networkNames()) fromC.addItem(n);
@@ -758,7 +777,8 @@ public class GuiMain {
             g.fillRoundRect(x, y + 3, w, h, arc, arc);
 
             Color fill, stroke, text;
-            if (!leaf) { fill = ACCENT_L; stroke = new Color(196, 192, 247); text = ACCENT_D; }
+            if (!z.online) { fill = new Color(254, 242, 242); stroke = new Color(248, 113, 113); text = new Color(153, 27, 27); }
+            else if (!leaf) { fill = ACCENT_L; stroke = new Color(196, 192, 247); text = ACCENT_D; }
             else if (!z.devices.isEmpty()) { fill = new Color(236, 253, 245); stroke = new Color(110, 231, 183); text = TEAL_T; }
             else { fill = Color.WHITE; stroke = new Color(209, 213, 219); text = new Color(75, 85, 99); }
             g.setColor(fill);
@@ -783,7 +803,10 @@ public class GuiMain {
             int ty = leaf ? y + 19 : y + (h - fm.getHeight()) / 2 + fm.getAscent();
             g.drawString(z.name, p.x - fm.stringWidth(z.name) / 2, ty);
 
-            if (leaf) {
+            if (!z.online) {
+                g.setFont(font(Font.BOLD, 11f));
+                g.drawString("offline", p.x - g.getFontMetrics().stringWidth("offline") / 2, leaf ? y + 40 : y + h + 14);
+            } else if (leaf) {
                 g.setFont(font(Font.BOLD, 11f));
                 FontMetrics f2 = g.getFontMetrics();
                 int line = 0;
@@ -901,8 +924,8 @@ public class GuiMain {
             List<String> lines = new ArrayList<String>();
             for (Device d : sys.allDevices()) {
                 Zone home = sys.network(d.homeNetwork);
-                String cur = home.homeRecords.get(d.name.trim().toLowerCase());
-                lines.add("Home agent at " + home.name + ":  " + d.name + " is in " + cur);
+                String cur = home == null ? null : home.homeRecords.get(d.name.trim().toLowerCase());
+                lines.add("Home agent: " + d.name + " is in " + (cur == null ? "unknown" : cur));
             }
             int y = getHeight() - 16 - 17 * (lines.size() - 1);
             for (String s : lines) {
